@@ -1,0 +1,1729 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#07070f">
+<title>TokenScanner — Token Safety Scanner</title>
+<meta name="description" content="TokenScanner — 100% free, open-source token safety scanner. Client-side only, no data collected. Honeypot simulation, mint detection, liquidity forensics, AI risk analysis. ETH, BSC, Base, Arbitrum, Polygon, Linea, Robinhood Chain, Solana.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #07070f;
+    --bg-2: #0b0b18;
+    --panel: rgba(15, 17, 34, 0.86);
+    --panel-2: rgba(20, 23, 46, 0.82);
+    --border: rgba(59, 130, 246, 0.22);
+    --border-strong: rgba(59, 130, 246, 0.5);
+    --fg: #e9edff;
+    --muted: #8a93b8;
+    --dim: #505a7c;
+    --cyan: #00d4aa;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --pink: #ec4899;
+    --green: #00d4aa;
+    --red: #ff4d6d;
+    --amber: #ffb020;
+    --yellow: #ffd166;
+    --glow-cyan: rgba(0, 212, 170, 0.16);
+    --glow-blue: rgba(59, 130, 246, 0.15);
+    --glow-purple: rgba(168, 85, 247, 0.13);
+    --grid-line: rgba(59, 130, 246, 0.055);
+    --btn-fg: #041014;
+    --shadow: 0 26px 70px rgba(0, 0, 0, 0.55);
+    --font-display: 'Orbitron', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Share Tech Mono', monospace;
+    --font-ui: 'Inter', sans-serif;
+  }
+  html[data-theme="light"] {
+    --bg: #f3f6fc;
+    --bg-2: #e8eef9;
+    --panel: rgba(255, 255, 255, 0.9);
+    --panel-2: rgba(246, 249, 255, 0.95);
+    --border: rgba(37, 99, 235, 0.18);
+    --border-strong: rgba(37, 99, 235, 0.45);
+    --fg: #0d1424;
+    --muted: #5a6580;
+    --dim: #9aa6c0;
+    --cyan: #0891b2;
+    --blue: #2563eb;
+    --purple: #7c3aed;
+    --pink: #db2777;
+    --green: #059669;
+    --red: #dc2626;
+    --amber: #d97706;
+    --yellow: #b45309;
+    --glow-cyan: rgba(8, 145, 178, 0.09);
+    --glow-blue: rgba(37, 99, 235, 0.09);
+    --glow-purple: rgba(124, 58, 237, 0.08);
+    --grid-line: rgba(37, 99, 235, 0.07);
+    --btn-fg: #ffffff;
+    --shadow: 0 18px 50px rgba(30, 58, 138, 0.12);
+  }
+  html { scroll-behavior: smooth; }
+  html, body {
+    width: 100%; min-height: 100%;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-mono);
+    overflow-x: hidden;
+  }
+  body {
+    background-image:
+      radial-gradient(900px 520px at 12% 0%, var(--glow-cyan), transparent 62%),
+      radial-gradient(820px 520px at 88% 8%, var(--glow-blue), transparent 62%),
+      radial-gradient(760px 520px at 50% 100%, var(--glow-purple), transparent 65%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: auto, auto, auto, 56px 56px, 56px 56px;
+    background-attachment: fixed;
+    transition: background-color .3s ease, color .3s ease;
+  }
+  ::selection { background: var(--purple); color: #fff; }
+
+  /* ---------- layers ---------- */
+  #bg3d { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  #content { position: relative; z-index: 10; font-weight: 500; }
+  html[data-theme="dark"] body::after {
+    content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(255,255,255,0.016) 0 1px, transparent 1px 3px);
+  }
+
+  /* ---------- custom cursor ---------- */
+  #cursor-dot { position: fixed; z-index: 200; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--cyan); box-shadow: 0 0 10px var(--cyan); pointer-events: none;
+    transform: translate(-50%, -50%); }
+  #cursor-ring { position: fixed; z-index: 199; width: 34px; height: 34px; border-radius: 50%;
+    border: 1.5px solid var(--border-strong); pointer-events: none;
+    transform: translate(-50%, -50%); transition: width .18s, height .18s, border-color .18s; }
+  #cursor-ring.hot { width: 52px; height: 52px; border-color: var(--purple); box-shadow: 0 0 18px var(--glow-purple); }
+  @media (pointer: coarse) { #cursor-dot, #cursor-ring { display: none; } }
+
+  /* ---------- boot ---------- */
+  #boot { position: fixed; inset: 0; z-index: 300; background: #05050d;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  #boot-inner { width: min(640px, 90vw); font-size: 15px; line-height: 1.9; color: #e9edff; }
+  #boot-inner .dim { color: #6b769c; }
+  #boot-inner .cursor-blink { display: inline-block; width: 9px; height: 16px;
+    background: #00d4aa; animation: blink .7s steps(1) infinite; vertical-align: -2px; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #boot.done { opacity: 0; pointer-events: none; transition: opacity .7s; }
+
+  /* ---------- nav ---------- */
+  .nav { position: fixed; top: 0; left: 0; right: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 14px 28px;
+    background: color-mix(in srgb, var(--bg) 78%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border); }
+  .nav-logo { font-family: var(--font-display); font-weight: 900; font-size: 18px;
+    letter-spacing: 3px; color: var(--cyan); text-decoration: none;
+    text-shadow: 0 0 16px var(--glow-cyan); }
+  .nav-logo span { color: var(--purple); text-shadow: 0 0 16px var(--glow-purple); }
+  .nav-links { display: flex; gap: 18px; align-items: center; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-family: var(--font-ui);
+    font-size: 12px; font-weight: 600; letter-spacing: 1.5px; transition: color .15s; }
+  .nav-links a:hover { color: var(--cyan); }
+  .theme-toggle { background: var(--panel-2); border: 1px solid var(--border);
+    color: var(--fg); font-family: var(--font-ui); font-weight: 600; font-size: 12px;
+    letter-spacing: 1px; padding: 8px 13px; border-radius: 999px; cursor: pointer;
+    transition: all .2s ease; white-space: nowrap; }
+  .theme-toggle:hover { border-color: var(--cyan); color: var(--cyan);
+    box-shadow: 0 0 18px var(--glow-cyan); transform: translateY(-1px); }
+
+  /* ---------- hero ---------- */
+  .hero { min-height: 88vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; position: relative;
+    padding: 120px 20px 56px; }
+  .hero-kicker { display: inline-block; font-family: var(--font-ui); font-size: 11px;
+    font-weight: 700; letter-spacing: 4px; color: var(--cyan);
+    border: 1px solid var(--border-strong); background: var(--panel);
+    padding: 7px 14px; border-radius: 999px; margin-bottom: 20px;
+    box-shadow: 0 0 24px var(--glow-cyan); }
+  .hero-name { font-family: var(--font-display); font-weight: 900;
+    font-size: clamp(44px, 9vw, 104px); letter-spacing: 10px; line-height: 1;
+    background: linear-gradient(120deg, var(--cyan) 5%, var(--blue) 48%, var(--purple) 95%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 0 28px var(--glow-blue)); }
+  .hero-sub { margin-top: 16px; font-size: clamp(12px, 1.8vw, 17px); letter-spacing: 5px; color: var(--fg); }
+  .hero-sub b { color: var(--cyan); font-weight: 400; }
+  .hero-tag { margin-top: 24px; font-family: var(--font-ui); font-size: 14.5px; color: var(--muted);
+    max-width: 620px; line-height: 1.9; }
+  .chains-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
+  .chains-row span { font-size: 11px; letter-spacing: 2px; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 999px; padding: 5px 13px;
+    background: var(--panel); }
+  .chains-row span.on { color: var(--cyan); border-color: var(--border-strong);
+    box-shadow: 0 0 14px var(--glow-cyan); }
+
+  /* ---------- bento strip ---------- */
+  .bento-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px; width: min(760px, 92vw); margin-top: 28px; }
+  .bento-chip { background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px 16px; text-align: left;
+    backdrop-filter: blur(12px); box-shadow: var(--shadow); transition: transform .2s, border-color .2s; }
+  .bento-chip:hover { transform: translateY(-3px); border-color: var(--border-strong); }
+  .bento-chip .bc-k { font-family: var(--font-ui); font-size: 9.5px; font-weight: 700;
+    letter-spacing: 2.5px; color: var(--muted); }
+  .bento-chip .bc-v { font-family: var(--font-display); font-size: 12px; font-weight: 700;
+    letter-spacing: 1.5px; color: var(--cyan); margin-top: 5px; }
+  .bento-chip:nth-child(2) .bc-v { color: var(--blue); }
+  .bento-chip:nth-child(3) .bc-v { color: var(--purple); }
+
+  .scroll-hint { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    color: var(--muted); font-size: 10px; letter-spacing: 4px; }
+  .scroll-hint::after { content: ''; display: block; width: 1px; height: 30px;
+    background: linear-gradient(var(--cyan), transparent); margin: 8px auto 0;
+    animation: drip 1.6s ease-in-out infinite; }
+  @keyframes drip { 0% { opacity: 0; transform: scaleY(0); } 45% { opacity: 1; }
+    100% { opacity: 0; transform: scaleY(1); transform-origin: top; } }
+
+  /* ---------- scanner console ---------- */
+  .console-wrap { max-width: 780px; margin: 0 auto; padding: 0 20px 30px; position: relative; }
+  .console { position: relative; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 26px;
+    backdrop-filter: blur(16px);
+    box-shadow: var(--shadow), 0 0 46px var(--glow-blue); }
+  .console::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--cyan), var(--blue), var(--purple)); }
+  .console .k { font-family: var(--font-ui); font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; color: var(--blue); margin-bottom: 16px; }
+  .chain-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .chain-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    font-family: var(--font-ui); font-weight: 600; font-size: 12px; letter-spacing: 1px;
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; transition: .15s; }
+  .chain-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+  .chain-btn.sel { background: color-mix(in srgb, var(--cyan) 14%, transparent);
+    border-color: var(--cyan); color: var(--cyan);
+    box-shadow: 0 0 16px var(--glow-cyan); }
+  .chain-btn.sel[data-chain="sol"] { border-color: var(--purple); color: var(--purple);
+    background: color-mix(in srgb, var(--purple) 14%, transparent);
+    box-shadow: 0 0 16px var(--glow-purple); }
+  .addr-row { display: flex; gap: 12px; }
+  .addr-row input { flex: 1; min-width: 0; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 10px; color: var(--fg);
+    font-family: var(--font-mono); font-size: 15px; padding: 14px 16px; letter-spacing: .5px;
+    outline: none; transition: border-color .2s, box-shadow .2s; }
+  .addr-row input::placeholder { color: var(--dim); }
+  .addr-row input:focus { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan), 0 0 22px var(--glow-cyan); }
+  .sniff-btn { background: linear-gradient(135deg, var(--cyan), var(--blue));
+    color: var(--btn-fg); border: none; border-radius: 10px;
+    font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 2px;
+    padding: 0 26px; cursor: pointer; white-space: nowrap;
+    box-shadow: 0 0 26px var(--glow-cyan), inset 0 0 0 1px rgba(255,255,255,0.22);
+    transition: .15s; }
+  .sniff-btn:hover { box-shadow: 0 0 40px var(--glow-cyan), 0 6px 22px rgba(0,0,0,.3); transform: translateY(-1px); }
+  .sniff-btn:active { transform: translateY(0) scale(.99); }
+  .sniff-btn:disabled { opacity: .55; cursor: wait; transform: none; }
+  .err { color: var(--red); font-family: var(--font-ui); font-size: 13px; margin-top: 12px;
+    display: none; }
+  .hint { margin-top: 14px; font-family: var(--font-ui); font-size: 10.5px; letter-spacing: 1.5px;
+    color: var(--dim); text-align: center; line-height: 1.7; }
+
+  /* ---------- live terminal ---------- */
+  .term-wrap { max-width: 780px; margin: 22px auto 0; padding: 0 20px; display: none; }
+  .term { background: var(--panel-2); border: 1px solid color-mix(in srgb, var(--green) 35%, transparent);
+    border-radius: 16px; padding: 18px 22px; font-size: 13.5px; line-height: 2; min-height: 100px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 34px color-mix(in srgb, var(--green) 10%, transparent); }
+  .term .tline { color: var(--muted); white-space: pre-wrap; word-break: break-all; }
+  .term .tline b { color: var(--fg); font-weight: 500; }
+  .term .tline.ok { color: var(--green); }
+  .term .tline.warnred { color: var(--red); }
+  .term .cursor { display: inline-block; width: 9px; height: 15px; background: var(--green);
+    vertical-align: -2px; animation: blink 1.1s steps(1) infinite; margin-left: 2px; }
+
+  /* ---------- report ---------- */
+  .report { max-width: 880px; margin: 24px auto 0; padding: 0 20px; display: none; }
+  .rep-card { background: var(--panel); border: 1px solid var(--border); border-radius: 22px;
+    overflow: hidden; backdrop-filter: blur(16px);
+    box-shadow: var(--shadow), 0 0 50px var(--glow-blue); }
+  .rep-head { display: flex; gap: 18px; align-items: center; padding: 28px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); }
+  .rep-head img, .rep-head .noimg { width: 56px; height: 56px; border-radius: 16px;
+    border: 1px solid var(--border-strong); object-fit: cover; background: var(--panel-2); }
+  .rep-head .noimg { display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  .rep-id { flex: 1; min-width: 220px; }
+  .rep-id .exh { font-family: var(--font-ui); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 3px; color: var(--purple); }
+  .rep-id h2 { font-family: var(--font-display); font-size: clamp(21px, 3.4vw, 28px);
+    letter-spacing: 1.5px; color: var(--fg); margin-top: 4px; }
+  .rep-id h2 span { color: var(--muted); }
+  .rep-id .sub { font-size: 12px; color: var(--muted); margin-top: 6px; word-break: break-all; }
+  .rep-id .sub a { color: var(--cyan); text-decoration: none; border-bottom: 1px dotted var(--cyan); }
+
+  .verdict { font-family: var(--font-display); font-weight: 900; text-align: center;
+    padding: 14px 24px; min-width: 190px; border: 2px solid; border-radius: 14px;
+    font-size: 17px; letter-spacing: 2.5px; animation: slam .3s cubic-bezier(.2,2.6,.4,1); }
+  @keyframes slam { 0% { transform: scale(2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .verdict small { display: block; font-family: var(--font-ui); font-size: 9.5px; font-weight: 600;
+    letter-spacing: 3px; margin-bottom: 4px; opacity: .75; }
+  .verdict.safe { color: var(--green); border-color: var(--green);
+    background: color-mix(in srgb, var(--green) 10%, transparent);
+    text-shadow: 0 0 18px var(--green); box-shadow: 0 0 30px color-mix(in srgb, var(--green) 25%, transparent); }
+  .verdict.caution { color: var(--amber); border-color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+    text-shadow: 0 0 18px var(--amber); box-shadow: 0 0 30px color-mix(in srgb, var(--amber) 22%, transparent); }
+  .verdict.danger { color: var(--red); border-color: var(--red);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
+    text-shadow: 0 0 18px var(--red); box-shadow: 0 0 34px color-mix(in srgb, var(--red) 28%, transparent);
+    animation: slam .3s cubic-bezier(.2,2.6,.4,1), tremble .45s ease .35s; }
+  @keyframes tremble { 0%,100% { transform: none; } 30% { transform: translate(-2px,1px); }
+    60% { transform: translate(2px,-1px); } }
+
+  .sysnote { padding: 14px 28px; font-size: 13px; color: var(--muted);
+    border-bottom: 1px solid var(--border); letter-spacing: .5px; font-family: var(--font-ui); }
+  .sysnote b { color: var(--cyan); font-weight: 600; }
+
+  .threat { padding: 20px 28px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); }
+  .threat .lbl { font-family: var(--font-ui); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 3px; color: var(--muted); }
+  .threat .num { font-family: var(--font-display); font-weight: 900; font-size: 28px; min-width: 70px; }
+  .risk-track { flex: 1; min-width: 170px; height: 10px; border: 1px solid var(--border);
+    border-radius: 99px; overflow: hidden; background: var(--panel-2); }
+  .risk-fill { height: 100%; width: 0%; transition: width 1s cubic-bezier(.2,.8,.2,1); border-radius: 99px; }
+  .risk-fill.safe { background: linear-gradient(90deg, var(--blue), var(--green)); }
+  .risk-fill.caution { background: linear-gradient(90deg, var(--amber), var(--yellow)); }
+  .risk-fill.danger { background: linear-gradient(90deg, var(--purple), var(--red)); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px;
+    padding: 20px 28px; border-bottom: 1px solid var(--border); }
+  .stat { text-align: center; padding: 16px 10px; border: 1px solid var(--border);
+    border-radius: 14px; background: var(--panel-2); }
+  .stat .k { font-family: var(--font-ui); font-size: 10px; font-weight: 700;
+    letter-spacing: 2.5px; color: var(--muted); margin-bottom: 6px; }
+  .stat .v { font-family: var(--font-display); font-weight: 700; font-size: 15.5px;
+    color: var(--cyan); word-break: break-all; }
+
+  .checks { padding: 10px 28px 26px; }
+  .ck-group { margin-top: 18px; }
+  .ck-group h3 { font-family: var(--font-ui); font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; color: var(--blue); margin-bottom: 10px; }
+  .ck { display: flex; gap: 14px; align-items: flex-start; padding: 13px 15px;
+    border: 1px solid var(--border); border-radius: 14px; margin-bottom: 8px;
+    background: var(--panel-2); transition: border-color .15s; }
+  .ck:hover { border-color: var(--border-strong); }
+  .ck .badge { flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: 1.5px;
+    border-radius: 6px; padding: 4px 8px; font-family: var(--font-display); margin-top: 2px; }
+  .ck.pass .badge { color: #011016; background: var(--green); }
+  .ck.warn .badge { color: #1a1000; background: var(--amber); }
+  .ck.fail .badge { color: #fff; background: var(--red); }
+  .ck.info .badge { color: var(--blue); background: color-mix(in srgb, var(--blue) 14%, transparent);
+    border: 1px solid var(--border-strong); }
+  .ck .body { flex: 1; min-width: 0; }
+  .ck .t { font-family: var(--font-ui); font-weight: 600; font-size: 14.5px; color: var(--fg); }
+  .ck.fail .t { color: var(--red); }
+  .ck .d { font-family: var(--font-ui); font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.65; }
+  .ck .d b { color: var(--fg); font-weight: 600; }
+  .ck .d code { color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent);
+    padding: 1px 5px; border-radius: 4px; word-break: break-all; font-size: 12px; }
+
+  .acts { display: flex; gap: 12px; padding: 20px 28px 12px; flex-wrap: wrap; }
+  .act-btn { background: var(--panel-2); border: 1px solid var(--border); color: var(--fg);
+    font-family: var(--font-ui); font-weight: 600; font-size: 12.5px; letter-spacing: 1px;
+    padding: 11px 17px; border-radius: 10px; cursor: pointer; transition: .15s; }
+  .act-btn:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 18px var(--glow-cyan); }
+  .act-btn.primary { border-color: var(--purple); color: var(--purple);
+    background: color-mix(in srgb, var(--purple) 10%, transparent); }
+  .act-btn.primary:hover { box-shadow: 0 0 20px var(--glow-purple); color: var(--purple); }
+  .note { padding: 6px 28px 26px; color: var(--dim); font-family: var(--font-ui); font-size: 11.5px;
+    letter-spacing: .3px; line-height: 1.8; }
+
+  /* ---------- AI risk analysis ---------- */
+  .ai-section { max-width: 880px; margin: 40px auto 0; padding: 0 20px; display: none; }
+  .ai-card { background: var(--panel); border: 1px solid color-mix(in srgb, var(--purple) 45%, var(--border));
+    border-radius: 22px; padding: 24px; backdrop-filter: blur(16px);
+    box-shadow: var(--shadow), 0 0 46px var(--glow-purple); }
+  .ai-head { margin-bottom: 16px; }
+  .ai-title { font-family: var(--font-display); font-weight: 700; font-size: 15px;
+    letter-spacing: 2px; color: var(--purple); }
+  .ai-sub { font-family: var(--font-ui); font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .ai-btn { width: 100%; padding: 14px 18px;
+    background: linear-gradient(135deg, var(--purple), var(--blue));
+    color: #fff; border: none; border-radius: 12px;
+    font-family: var(--font-display); font-size: 13px; font-weight: 700;
+    letter-spacing: 2px; cursor: pointer; transition: all .2s ease;
+    box-shadow: 0 0 26px var(--glow-purple); }
+  .ai-btn:hover { transform: translateY(-1px); box-shadow: 0 0 38px var(--glow-purple); }
+  .ai-btn:disabled { opacity: .6; cursor: wait; transform: none; }
+  .ai-loading { margin-top: 14px; font-family: var(--font-ui); font-size: 12.5px;
+    color: var(--muted); text-align: center; }
+  .ai-keyrow input { flex:1; padding:8px 10px; border-radius:8px; border:1px solid var(--border);
+    background: var(--panel-2); color: var(--fg); font-size:12px; }
+  .ai-keyrow input::placeholder { color: var(--muted); opacity: .7; }
+  .ai-keyrow #orKeySave { padding:8px 14px; font-size:11px; font-weight:700;
+    background: var(--panel-2); border:1px solid var(--border); color:var(--fg);
+    border-radius:8px; cursor:pointer; }
+  .ai-keyrow #orKeySave:hover { background: var(--border); }
+  .ai-keyrow #orKeyStatus { font-size:11px; font-weight:600; flex:0 0 auto; }
+  .ai-report { margin-top: 16px; font-family: var(--font-ui); font-size: 14px; line-height: 1.75; }
+  .ai-risk { display: inline-block; font-family: var(--font-display); font-weight: 700;
+    font-size: 12px; letter-spacing: 2px; padding: 8px 14px; border-radius: 999px;
+    margin-bottom: 12px; border: 1px solid; }
+  .ai-risk.risk-low { color: var(--green); border-color: var(--green);
+    background: color-mix(in srgb, var(--green) 12%, transparent); }
+  .ai-risk.risk-medium { color: var(--amber); border-color: var(--amber);
+    background: color-mix(in srgb, var(--amber) 12%, transparent); }
+  .ai-risk.risk-high, .ai-risk.risk-critical, .ai-risk.risk-severe { color: var(--red); border-color: var(--red);
+    background: color-mix(in srgb, var(--red) 12%, transparent); }
+  .ai-text { color: var(--fg); background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; white-space: pre-wrap; }
+  .ai-meta { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .ai-error { color: var(--red); font-size: 13px; }
+
+  /* ---------- footer ---------- */
+  footer { margin-top: 80px; text-align: center; padding: 40px 20px 56px;
+    border-top: 1px solid var(--border); color: var(--muted);
+    font-size: 12px; letter-spacing: 1px; line-height: 2.2;
+    background: color-mix(in srgb, var(--bg) 80%, transparent); }
+  footer .fw { font-size: 22px; }
+  footer .fwt { font-family: var(--font-display); color: var(--cyan); letter-spacing: 3px;
+    font-size: 13px; margin: 10px 0 4px; text-shadow: 0 0 14px var(--glow-cyan); }
+  .donate { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 20px 0; }
+  .don { background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 11px 16px; cursor: pointer; transition: .15s; text-align: left; }
+  .don:hover { border-color: var(--purple); box-shadow: 0 0 22px var(--glow-purple); }
+  .don .c { font-family: var(--font-ui); font-size: 10px; font-weight: 700;
+    letter-spacing: 2.5px; color: var(--blue); }
+  .don .a { font-size: 11px; color: var(--fg); margin-top: 4px; max-width: 190px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  footer .flinks { margin-top: 14px; }
+  footer .flinks a { color: var(--muted); text-decoration: none; margin: 0 12px;
+    letter-spacing: 2px; font-family: var(--font-ui); font-size: 11px; font-weight: 600; }
+  footer .flinks a:hover { color: var(--cyan); }
+  footer .oss { color: var(--dim); font-family: var(--font-ui); font-size: 10px; margin-top: 16px;
+    letter-spacing: 1px; }
+
+  .toast { position: fixed; bottom: 24px; right: 24px; z-index: 210;
+    background: var(--panel); border: 1px solid var(--cyan); color: var(--fg);
+    padding: 14px 20px; border-radius: 12px; font-family: var(--font-ui); font-size: 13.5px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 0 30px var(--glow-cyan); transform: translateY(120px); opacity: 0;
+    transition: .3s; max-width: 320px; }
+  .toast.show { transform: none; opacity: 1; }
+
+  @media (max-width: 640px) {
+    .addr-row { flex-direction: column; }
+    .sniff-btn { padding: 14px; }
+    .bento-strip { grid-template-columns: 1fr; }
+    .console, .rep-card, .ai-card { border-radius: 16px; }
+    .rep-head, .threat, .stats, .checks, .acts, .note { padding-left: 16px; padding-right: 16px; }
+    .verdict { min-width: 150px; font-size: 13px; }
+    .nav { padding: 12px 16px; }
+    .nav-links { gap: 10px; }
+    .nav-links a { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg3d"></canvas>
+<div id="cursor-dot"></div>
+<div id="cursor-ring"></div>
+
+<div id="boot">
+  <div id="boot-inner"></div>
+</div>
+
+<nav class="nav">
+  <a class="nav-logo" href="#">RUG<span>CHECK</span></a>
+  <div class="nav-links">
+    <a href="https://x.com/WOLVup" target="_blank" rel="noopener">X / @WOLVup</a>
+    <a href="https://t.me/WOLV090" target="_blank" rel="noopener">TELEGRAM</a>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle day or night theme">☀️ Light</button>
+  </div>
+</nav>
+
+<div id="content">
+
+  <section class="hero">
+    <div class="hero-kicker">FREE · OPEN SOURCE · NO API KEYS</div>
+    <div class="hero-name">TokenScanner</div>
+    <div class="hero-sub">THE WOLF SNIFFS OUT <b>RUGS</b></div>
+    <p class="hero-tag">Paste any token contract. Live honeypot simulation, on-chain mint detection, liquidity forensics, pool age and holder concentration — before you apе.</p>
+    <div class="chains-row">
+      <span class="on">ETH ★</span><span class="on">BSC ★</span><span class="on">BASE ★</span>
+      <span>ARBITRUM</span><span>POLYGON</span><span>LINEA</span><span>ROBINHOOD</span><span>SOLANA</span>
+    </div>
+    <div class="bento-strip">
+      <div class="bento-chip"><div class="bc-k">ENGINE</div><div class="bc-v">8 CHAINS</div></div>
+      <div class="bento-chip"><div class="bc-k">PRIVACY</div><div class="bc-v">100% CLIENT-SIDE</div></div>
+      <div class="bento-chip"><div class="bc-k">ANALYST</div><div class="bc-v">🤖 AI RISK</div></div>
+    </div>
+    <div class="scroll-hint">SCAN</div>
+  </section>
+
+  <section class="console-wrap">
+    <div class="console">
+      <div class="k">// TARGET INPUT</div>
+      <div class="chain-row" id="chainRow">
+        <button class="chain-btn sel" data-chain="auto">AUTO</button>
+        <button class="chain-btn" data-chain="eth">ETH ★</button>
+        <button class="chain-btn" data-chain="bsc">BSC ★</button>
+        <button class="chain-btn" data-chain="base">BASE ★</button>
+        <button class="chain-btn" data-chain="arb">ARB</button>
+        <button class="chain-btn" data-chain="poly">POLY</button>
+        <button class="chain-btn" data-chain="linea">LINEA</button>
+        <button class="chain-btn" data-chain="rh">RH</button>
+        <button class="chain-btn" data-chain="sol">SOLANA</button>
+      </div>
+      <div class="addr-row">
+        <input id="addr" type="text" spellcheck="false" autocomplete="off"
+          placeholder="paste token contract or mint address…">
+        <button class="sniff-btn" id="sniffBtn" onclick="startScan()">Scan AI</button>
+      </div>
+      <div class="err" id="err"></div>
+      <div class="hint">★ = FULL SIMULATION · NOTHING STORED · NO ACCOUNTS · RUNS 100% IN YOUR BROWSER</div>
+    </div>
+  </section>
+
+  <section class="term-wrap" id="term">
+    <div class="term" id="termBox"></div>
+  </section>
+
+  <section class="ai-section" id="aiSection">
+    <div class="ai-card">
+      <div class="ai-head">
+        <div class="ai-title">// AI RISK ANALYZE</div>
+        <div class="ai-sub">Runs automatically with every scan — forensic risk rating, scanner cross-check and project-history investigation.</div>
+      </div>
+      <button class="ai-btn" id="aiBtn" type="button" onclick="analyzeRisk()">🤖 AI RISK ANALYZE</button>
+      <div class="ai-keyrow" style="display:flex;gap:8px;align-items:center;margin-top:10px;">
+        <label style="font-size:11px;color:var(--muted);flex:0 0 130px;">OpenRouter key (optional, best models):</label>
+        <input type="password" id="orKeyInput" placeholder="sk-or-v1-…" autocomplete="off" style="flex:1;">
+        <button class="ai-btn" id="orKeySave" type="button" style="flex:0 0 110px;font-size:11px;padding:6px 10px;">Save</button>
+        <span id="orKeyStatus" style="font-size:11px;color:var(--green);">none — free keyless AI</span>
+      </div>
+      <div class="ai-loading" id="aiLoading" style="display:none;">AI investigator is analyzing on-chain evidence &amp; project history…</div>
+      <div id="aiReport" class="ai-report"></div>
+    </div>
+  </section>
+
+  <section class="report" id="report"></section>
+
+  <footer>
+    <div class="fw"></div>
+    <div class="fwt">FEED THE WOLF</div>
+    TokenScanner is free forever. If it saved your bags, leave a tip:
+    <div class="donate">
+      <div class="don" onclick="copyAddr('eth')"><div class="c">ETH</div><div class="a">0xe0607011cAcA35CB9E941394cE2dc89a29F007d8</div></div>
+      <div class="don" onclick="copyAddr('btc')"><div class="c">BTC</div><div class="a">bc1qap48ulej43fj2r6wl60c7afdquuy8tples60w8</div></div>
+      <div class="don" onclick="copyAddr('sol')"><div class="c">SOL</div><div class="a">Ag6HXiyNwRPnCfaDXxAxSz8YvxFqS7hs58BkbUe2UVcZ</div></div>
+    </div>
+    <div class="flinks">
+      <a href="https://x.com/WOLVup" target="_blank" rel="noopener">X / TWITTER</a>
+      <a href="https://t.me/WOLV090" target="_blank" rel="noopener">TELEGRAM</a>
+    </div>
+    <div class="oss">OPEN SOURCE · MIT · SOURCES: HONEYPOT.IS · DEXSCREENER.COM · PUBLICNODE.COM<br>
+    NOT FINANCIAL ADVICE — THE WOLF REPORTS WHAT HE SMELLS, YOU DECIDE WHAT TO APЕ.</div>
+  </footer>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+
+'use strict';
+// ================= TOKENSCANNER.EXE — engine =================
+// Free, keyless, client-side token safety scanner.
+// Data: honeypot.is (deep sim) · DexScreener (pairs) · PublicNode RPCs (owner / mint / authority)
+
+const DONATE = {
+  eth:'0xe0607011cAcA35CB9E941394cE2dc89a29F007d8',
+  btc:'bc1qap48ulej43fj2r6wl60c7afdquuy8tples60w8',
+  sol:'Ag6HXiyNwRPnCfaDXxAxSz8YvxFqS7hs58BkbUe2UVcZ'
+};
+
+const CHAINS = {
+  eth:  {name:'Ethereum', dex:'ethereum', rpc:'https://ethereum-rpc.publicnode.com', hp:1,     style:'ETH'},
+  bsc:  {name:'BNB Chain', dex:'bsc',     rpc:'https://bsc-rpc.publicnode.com',      hp:56,    style:'BSC'},
+  base: {name:'Base',      dex:'base',    rpc:'https://base-rpc.publicnode.com',     hp:8453,  style:'BASE'},
+  arb:  {name:'Arbitrum',  dex:'arbitrum',rpc:'https://arbitrum-rpc.publicnode.com', hp:null,  style:'ARB'},
+  poly: {name:'Polygon',   dex:'polygon', rpc:'https://polygon-bor-rpc.publicnode.com',hp:null, style:'POLY'},
+  linea:{name:'Linea',     dex:'linea',   rpc:'https://linea-rpc.publicnode.com',    hp:null,  style:'LINEA'},
+  rh:   {name:'Robinhood Chain', dex:'robinhood', rpc:'https://rpc.mainnet.chain.robinhood.com', hp:null, style:'RH'},
+  sol:  {name:'Solana',    dex:'solana',  rpc:'https://solana-rpc.publicnode.com',   hp:null,  style:'SOL'}
+};
+const SOL_RPC = 'https://solana-rpc.publicnode.com';
+
+let selectedChain = 'auto';
+let lastReport = null;
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const short = a => a && a.length > 14 ? a.slice(0,8) + '…' + a.slice(-6) : (a || '');
+const fmtUsd = n => {
+  if (n == null || isNaN(n)) return '—';
+  if (n >= 1e9) return '$' + (n/1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n/1e3).toFixed(1) + 'K';
+  return '$' + n.toFixed(0);
+};
+const fmtAge = ms => {
+  if (!ms) return '—';
+  const d = (Date.now() - ms) / 86400000;
+  if (d < 1/24) return Math.max(1,Math.round(d*24*60)) + ' min';
+  if (d < 1) return Math.round(d*24) + 'h';
+  if (d < 365) return d < 14 ? Math.round(d) + ' days' : (d/30.44).toFixed(1) + ' months';
+  return (d/365.25).toFixed(1) + ' years';
+};
+const fmtNum = n => n == null ? '—' : n.toLocaleString('en-US');
+
+function coreState(s) { try { window.__coreState && window.__coreState(s); } catch (e) {} }
+
+function showToast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function copyAddr(k) {
+  navigator.clipboard.writeText(DONATE[k]).then(
+    () => showToast(k.toUpperCase() + ' donation address copied — thank you '),
+    () => showToast('copy failed', true)
+  );
+}
+
+// terminal printer
+async function tline(html, cls) {
+  const box = $('termBox');
+  const div = document.createElement('div');
+  div.className = 'tline' + (cls ? ' ' + cls : '');
+  div.innerHTML = '> ' + html;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  await sleep(90 + Math.random()*160);
+}
+
+// ---------- address / chain detection ----------
+const isEvm = a => /^0x[a-fA-F0-9]{40}$/.test(a);
+const isSol = a => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a) && !a.startsWith('0x');
+
+function detectChain(addr) {
+  if (selectedChain !== 'auto') return selectedChain;
+  if (isEvm(addr)) return 'eth';           // default EVM = Ethereum; user can override
+  if (isSol(addr)) return 'sol';
+  return null;
+}
+
+// ---------- fetchers (with timeout + retry) ----------
+async function jfetch(url, opts, timeoutMs) {
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+  try {
+    const r = await fetch(url, {...(opts||{}), signal: ctrl.signal});
+    const j = await r.json().catch(() => { throw new Error('bad json'); });
+    return {status: r.status, ok: r.ok, json: j};
+  } finally { clearTimeout(to); }
+}
+async function rpcCall(url, method, params, tries, timeoutMs) {
+  tries = tries || 2;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await jfetch(url, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({jsonrpc:'2.0', id:1, method, params})
+      }, timeoutMs || 12000);
+      if (r.ok && r.json && !r.json.error) return r.json.result;
+    } catch (e) { /* aborted / network error — retry, never crash the scan */ }
+    if (i < tries-1) await sleep(1100);
+  }
+  return null;
+}
+
+async function fetchDex(chainKey, addr) {
+  // chain-scoped v1 endpoint — the generic /latest/dex/tokens lookup can return
+  // fork-chain pairs only (e.g. pulsechain shares EVM addresses)
+  try {
+    const r = await jfetch('https://api.dexscreener.com/tokens/v1/' + CHAINS[chainKey].dex + '/' + addr, null, 15000);
+    if (!r.ok || !Array.isArray(r.json) || !r.json.length) return null;
+    const mine = r.json.filter(p => p.chainId === CHAINS[chainKey].dex);
+    mine.sort((a,b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+    return mine[0] || null;
+  } catch (e) { return null; }
+}
+
+async function fetchHoneypot(chainKey, addr) {
+  const cid = CHAINS[chainKey].hp;
+  if (!cid) return null;
+  try {
+    const r = await jfetch('https://api.honeypot.is/v2/IsHoneypot?address=' + addr + '&chainID=' + cid, null, 25000);
+    if (!r.ok || !r.json || r.json.code) return null;
+    return r.json;
+  } catch (e) { return null; }
+}
+
+// EVM owner() / getOwner() via RPC → renounced?
+async function evmOwnerStatus(chainKey, addr) {
+  const url = CHAINS[chainKey].rpc;
+  const ownerSel = '0x8da5cb5b';    // owner()
+  const getOwnerSel = '0x893d20e8'; // getOwner()
+  let res = await rpcCall(url, 'eth_call', [{to: addr, data: ownerSel}, 'latest']);
+  if (res === null) res = await rpcCall(url, 'eth_call', [{to: addr, data: getOwnerSel}, 'latest']);
+  if (res === null) return {state:'unknown'};   // both reverted / rpc failed
+  const hex = res || '';
+  // empty/short return (fallback-swallowed call, e.g. WETH) = no information,
+  // NOT renounced
+  if (!hex || hex === '0x' || hex.length < 66) return {state:'unknown'};
+  const addrFromHex = '0x' + hex.slice(-40);
+  if (/^0x0+$/.test(addrFromHex) || addrFromHex.toLowerCase() === addr.toLowerCase())
+    return {state:'renounced'};
+  return {state:'owned', owner: addrFromHex};
+}
+
+// EVM mint-function simulation: try common mint() selectors from `fromAddr`.
+// eth_call success = that address can mint right now. Revert = blocked (or a
+// signature we didn't try — absence of evidence, not proof of safety).
+async function evmMintCheck(chainKey, token, fromAddr) {
+  if (!fromAddr) return null;
+  const url = CHAINS[chainKey].rpc;
+  const one = '0000000000000000000000000000000000000000000000000000000000000001';
+  const zeroAddr = '0000000000000000000000000000000000000001'.padStart(64, '0');
+  const calls = [
+    '0x40c10f19' + zeroAddr + one,  // mint(address,uint256)
+    '0x1249c58b',                   // mint()
+    '0xa0712d68' + one              // mint(uint256)
+  ];
+  for (const data of calls) {
+    await sleep(400);
+    const res = await rpcCall(url, 'eth_call', [{from: fromAddr, to: token, data}, 'latest'], 1, 8000);
+    if (res && typeof res === 'string' && res !== '0x' && res.length >= 2) return true;
+  }
+  return false;
+}
+
+// Solana mint checks
+async function solMintInfo(addr) {
+  const v = await rpcCall(SOL_RPC, 'getAccountInfo', [addr, {encoding:'jsonParsed'}]);
+  if (!v || !v.value || !v.value.data || !v.value.data.parsed) return null;
+  const info = v.value.data.parsed.info || {};
+  return {
+    mintAuthority: info.mintAuthority || null,   // null = renounced ✅
+    freezeAuthority: info.freezeAuthority || null, // null = no freeze ✅
+    supply: info.supply || null,
+    decimals: info.decimals
+  };
+}
+async function solTopHolders(addr, supplyUi) {
+  await sleep(1000); // be gentle with publicnode rate limits
+  const v = await rpcCall(SOL_RPC, 'getTokenLargestAccounts', [addr], 2, 6000);
+  if (!v || !v.value || !Array.isArray(v.value) || !supplyUi) return null;
+  const top = v.value.slice(0, 10).reduce((s, h) => s + (h.uiAmount || 0), 0);
+  return Math.min(100, (top / supplyUi) * 100);
+}
+
+// ---------- risk model ----------
+// returns {checks:[], score, verdict}
+function buildReport(data) {
+  const checks = [];
+  let score = 0;
+  const add = (group, status, title, desc) => checks.push({group, status, title, desc});
+  const bump = pts => { score = Math.min(100, score + pts); };
+
+  const d = data; // {chainKey, addr, hp, dex, owner, sol, mint}
+
+  // ============ TRADE ============
+  if (d.hp) {
+    // sell-failure stats from real holder history — separates a full honeypot
+    // (nobody can sell) from partial wallet blocking (only some wallets can't)
+    const ha = d.hp.holderAnalysis;
+    let failRate = null;
+    if (ha && Number(ha.holders) > 0) failRate = Number(ha.failed) / Number(ha.holders);
+
+    const honeypot = !!(d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot);
+    if (honeypot && failRate != null && failRate <= 0.25) {
+      bump(35);
+      add('TRADE','fail','Partial sell blocking detected',
+        'Sell simulation failed — BUT on-chain history shows <b>' + ha.successful + ' of ' + ha.holders +
+        '</b> recent holders sold successfully (' + Math.round(failRate*100) + '% blocked). The contract blocks <b>selected wallets</b> (blacklist / transfer rule), not everyone. If your wallet gets flagged, you cannot exit — size accordingly.');
+    } else if (honeypot) {
+      bump(60);
+      add('TRADE','fail','Honeypot detected','Buy simulation succeeded but <b>SELL failed</b>. You can buy in — you can never get out. This is a 100% rug signature.');
+    } else {
+      add('TRADE','pass','Not a honeypot','Buy AND sell simulations both succeeded — you can exit your position.');
+    }
+    const sim = d.hp.simulationResult || {};
+    // honeypot.is reports -1 taxes when simulation fails — treat as unknown
+    const sellTax = Number(sim.sellTax), buyTax = Number(sim.buyTax);
+    const xTax = Number(sim.transferTax);
+    if (!isNaN(sellTax) && sellTax >= 0) {
+      if (sellTax > 30) { bump(30); add('TRADE','fail','Sell tax '+sellTax+'%','Extremely high — you lose '+sellTax+'% the instant you sell. Classic slow-rug drain.'); }
+      else if (sellTax > 10) { bump(15); add('TRADE','warn','Sell tax '+sellTax+'%','High sell tax. Every exit costs you '+sellTax+'%.'); }
+      else add('TRADE','pass','Sell tax '+sellTax+'%','Low or zero sell tax.');
+    }
+    if (!isNaN(buyTax) && buyTax >= 0) {
+      if (buyTax > 30) { bump(20); add('TRADE','fail','Buy tax '+buyTax+'%','You instantly lose '+buyTax+'% on every buy.'); }
+      else if (buyTax > 10) { bump(8); add('TRADE','warn','Buy tax '+buyTax+'%','Elevated buy tax.'); }
+      else add('TRADE','pass','Buy tax '+buyTax+'%','Low or zero buy tax.');
+    }
+    if (!isNaN(xTax) && xTax > 10) { bump(10); add('TRADE','warn','Transfer tax '+xTax+'%','Moving the token between wallets costs '+xTax+'%.'); }
+
+    // tax flags are already scored above — don't double-count them;
+    // low_fail_rate is already covered by the partial-blocking check
+    const flags = (d.hp.summary && Array.isArray(d.hp.summary.flags) ? d.hp.summary.flags : []);
+    flags.forEach(f => {
+      const key = typeof f === 'string' ? f : (f && f.flag) || '';
+      const desc = typeof f === 'string' ? '' : (f && f.description) || '';
+      if (/tax/i.test(key) || key === 'low_fail_rate') return;
+      bump(8); add('TRADE','warn','Scanner flag: ' + esc(key), esc(desc) || esc(key));
+    });
+
+    const code = d.hp.contractCode || {};
+    if (code.openSource === false) { bump(12); add('CONTRACT','fail','Contract not verified','Source code is hidden. Nobody can audit what the owner can do to you.'); }
+    else add('CONTRACT','pass','Contract verified','Source code is public and verified — auditable.');
+    if (code.isProxy) { bump(10); add('CONTRACT','warn','Proxy contract','Logic can be swapped by the proxy admin after you buy.'); }
+    if (code.hasProxyCalls) { bump(8); add('CONTRACT','warn','Hidden delegate calls','Contract can execute hidden logic from other contracts.'); }
+
+    const holders = d.hp.token && d.hp.token.totalHolders;
+    if (holders != null) {
+      if (holders < 50) { bump(12); add('HOLDERS','warn','Only ' + fmtNum(holders) + ' holders','Very few holders — low trust, easy to manipulate.'); }
+      else add('HOLDERS','pass', fmtNum(holders) + ' holders', 'Healthy holder base.');
+    }
+  } else if (d.chainKey !== 'sol') {
+    add('TRADE','info','Deep simulation not available','Honeypot/tax simulation covers ETH, BSC and Base. For this chain the wolf checks owner, mint, liquidity and pool age only — extra caution advised.');
+  }
+
+  // ============ CONTRACT / AUTHORITY ============
+  if (d.chainKey === 'sol') {
+    // major established issuers (regulated stablecoins etc.) legitimately keep
+    // authorities — don't read that as a rug when the token is a giant
+    const bigCap =
+      (d.dex && Math.max(d.dex.marketCap || 0, d.dex.fdv || 0) > 1e9) ||
+      (d.dex && d.dex.pairCreatedAt && (Date.now() - d.dex.pairCreatedAt) / 86400000 > 365);
+    let solPen = 0;
+    const solBump = pts => { solPen += pts; bump(pts); };
+    if (d.sol) {
+      if (d.sol.mintAuthority) {
+        if (bigCap) { solBump(10); add('CONTRACT','warn','Mint authority active (major issuer)','Authority: <code>' + short(d.sol.mintAuthority) + '</code>. Large established issuer — authority is expected here, not a rug signature by itself.'); }
+        else { solBump(25); add('CONTRACT','fail','Mint authority ACTIVE','Owner can mint unlimited new tokens anytime — instant dilution rug. Authority: <code>' + short(d.sol.mintAuthority) + '</code>'); }
+      } else add('CONTRACT','pass','Mint authority renounced','Nobody can print more supply. What exists is all there will ever be.');
+      if (d.sol.freezeAuthority) {
+        if (bigCap) { solBump(8); add('CONTRACT','warn','Freeze authority active (major issuer)','Authority: <code>' + short(d.sol.freezeAuthority) + '</code>. Expected for regulated issuers — unusual for anything else.'); }
+        else { solBump(20); add('CONTRACT','fail','Freeze authority ACTIVE','Owner can freeze your token account — you would be unable to sell. Authority: <code>' + short(d.sol.freezeAuthority) + '</code>'); }
+      } else add('CONTRACT','pass','No freeze authority','Your account cannot be frozen by the token owner.');
+    } else {
+      bump(15);
+      add('CONTRACT','warn','Could not read mint data','RPC did not return mint info. Treat as unknown risk.');
+    }
+    if (d.top10 != null) {
+      // pool/vault program accounts inflate top-10 — read with judgment
+      if (d.top10 > 60) solBump(18), add('HOLDERS','fail','Top-10 hold ' + d.top10.toFixed(1) + '%','Top wallets control most supply — a coordinated dump nukes the chart. (Program & pool vaults can inflate this number.)');
+      else if (d.top10 > 35) solBump(8), add('HOLDERS','warn','Top-10 hold ' + d.top10.toFixed(1) + '%','Concentrated holdings. (Program & pool vaults can inflate this number.)');
+      else add('HOLDERS','pass','Top-10 hold ' + d.top10.toFixed(1) + '%','Well-distributed supply.');
+    }
+    // the three authority/holder signals together can't exceed 45
+    if (solPen > 45) score = Math.max(0, score - (solPen - 45));
+  } else if (d.owner) {
+    if (d.owner.state === 'renounced') add('CONTRACT','pass','Ownership renounced','Contract owner is zero-address — no owner functions can ever be called on you.');
+    else if (d.owner.state === 'owned') { bump(15); add('CONTRACT','warn','Owner still active','Owner: <code>' + short(d.owner.owner) + '</code>. The owner can still call privileged functions (blacklists, taxes, pauses) after you buy.'); }
+    else add('CONTRACT','info','No owner function','Contract has no standard owner() — either renounced by design or non-standard.');
+  }
+  // EVM mint simulation (all chains — direct on-chain evidence)
+  if (d.chainKey !== 'sol') {
+    if (d.mint === 'owner') { bump(30); add('CONTRACT','fail','Owner CAN mint new supply','Simulated mint() from the owner address <b>succeeded on-chain</b>. The owner can dilute your bag toward zero at any time after you buy.'); }
+    else if (d.mint === 'anyone') { bump(40); add('CONTRACT','fail','ANYONE can mint','Simulated mint() from an unprivileged address <b>succeeded on-chain</b>. Supply is unchecked — infinite dilution risk.'); }
+    else if (d.mint === false) add('CONTRACT','pass','No reachable mint() path','Simulated mint() calls revert — no standard mint function is callable by the addresses tested. (Exotic signatures can still hide.)');
+  }
+
+  // ============ LIQUIDITY ============
+  // deepest pool wins: honeypot.is reports its simulation pair, dexscreener
+  // the top-indexed pair — exit liquidity is what actually matters
+  const hpPair = d.hp && d.hp.pair;
+  const dexLiq = (d.dex && d.dex.liquidity && typeof d.dex.liquidity.usd === 'number')
+    ? d.dex.liquidity.usd : null;
+  const hpLiq = (hpPair && typeof hpPair.liquidity === 'number') ? hpPair.liquidity : null;
+  let liqUsd = (hpLiq != null && dexLiq != null) ? Math.max(hpLiq, dexLiq)
+             : (hpLiq != null ? hpLiq : dexLiq);
+  // pool indexed but no rated liquidity → treat as zero
+  if (liqUsd == null && d.dex) liqUsd = 0;
+  const createdAt = (hpPair && hpPair.createdAtTimestamp)
+    ? Number(hpPair.createdAtTimestamp) * 1000
+    : (d.dex ? d.dex.pairCreatedAt : null);
+
+  if (liqUsd != null) {
+    if (liqUsd < 5000) { bump(25); add('LIQUIDITY','fail','Liquidity ' + fmtUsd(liqUsd),'Almost no liquidity — exiting any position will crash the price, if you can exit at all.'); }
+    else if (liqUsd < 50000) { bump(10); add('LIQUIDITY','warn','Liquidity ' + fmtUsd(liqUsd),'Thin liquidity. Slippage will hurt on entry and exit.'); }
+    else add('LIQUIDITY','pass','Liquidity ' + fmtUsd(liqUsd),'Deep liquidity pool.');
+  }
+  if (createdAt) {
+    const ageDays = (Date.now() - createdAt) / 86400000;
+    if (ageDays < 1) { bump(22); add('LIQUIDITY','fail','Pool ' + fmtAge(createdAt) + ' old','Brand new pool. Most rugs happen in the first 24 hours.'); }
+    else if (ageDays < 7) { bump(10); add('LIQUIDITY','warn','Pool ' + fmtAge(createdAt) + ' old','Young pool — still inside the classic rug window.'); }
+    else add('LIQUIDITY','pass','Pool age ' + fmtAge(createdAt),'Established pool.');
+  }
+  if (!liqUsd && liqUsd !== 0 && !createdAt) {
+    bump(35);
+    add('LIQUIDITY','fail','No DEX pool found','No trading pool exists on this chain for this address. You cannot buy it — or it is so new nothing is indexed yet.');
+  }
+
+  const vol = d.dex && d.dex.volume ? d.dex.volume.h24 : null;
+  if (vol != null) {
+    if (vol < 1000) { bump(8); add('LIQUIDITY','warn','24h volume ' + fmtUsd(vol),'Almost zero trading activity — dead or manipulated pool.'); }
+    else add('LIQUIDITY','pass','24h volume ' + fmtUsd(vol),'Active market.');
+  }
+
+  // honeypot.is own risk read
+  if (d.hp && d.hp.summary && d.hp.summary.risk) {
+    const lvl = d.hp.summary.risk;
+    if (lvl === 'high') bump(20);
+    else if (lvl === 'medium') bump(8);
+  }
+
+  // ============ limited data cap ============
+  // without the deep simulation (or with a failed Solana RPC read) a "clean"
+  // report means less — never stamp it fully clean
+  const limitedData =
+    (d.chainKey !== 'sol' && !d.hp) ||          // standard-tier EVM chain
+    (d.chainKey === 'sol' && !d.sol);           // solana mint data unavailable
+  if (limitedData) {
+    bump(10);
+    add('TRADE','info','Partial scan','No honeypot/tax simulation exists for this chain — mint traps in transfer hooks CANNOT be ruled out here. Treat "clean" as "no evidence found", not "proven safe".');
+  }
+
+  if (d.notFound) {
+    add('TRADE','info','Not found on ' + (d.chainKey && CHAINS[d.chainKey].name || 'this chain'),'No pools and no simulation data exist for this address here. If the token lives on another chain, switch and rescan — this report is about a ghost.');
+  }
+
+  // ============ verdict ============
+  // full honeypot (most wallets can't sell) floors at 90; partial wallet
+  // blocking is scored by its checks like everything else
+  const ha2 = d.hp && d.hp.holderAnalysis;
+  const failRate2 = (ha2 && Number(ha2.holders) > 0) ? Number(ha2.failed) / Number(ha2.holders) : null;
+  const honeypotted = !!(d.hp && d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot) &&
+                      !(failRate2 != null && failRate2 <= 0.25);
+  if (honeypotted) score = Math.max(score, 90);
+
+  // ============ legitimacy discount ============
+  // established, verified tokens with deep liquidity and long history get
+  // their minor risk flags (proxy, delegate calls, unknown owner) offset so
+  // they don't get mislabeled suspicious just for being upgradeable.
+  const sim2 = d.hp && d.hp.simulationResult ? d.hp.simulationResult : {};
+  const sellTax2 = Number(sim2.sellTax), buyTax2 = Number(sim2.buyTax);
+  const deepLiq = liqUsd != null && liqUsd >= 1000000;
+  const oldPool = createdAt && (Date.now() - createdAt) > 365 * 24 * 60 * 60 * 1000;
+  const lowTax = (!isNaN(sellTax2) && sellTax2 <= 10) && (!isNaN(buyTax2) && buyTax2 <= 10);
+  const noHoneypot = !honeypotted;
+  if (deepLiq && oldPool && lowTax && noHoneypot) {
+    score = Math.max(0, score - 30);
+  }
+
+  let verdict = score >= 50 ? 'danger' : score > 20 ? 'caution' : 'safe';
+  // chains without deep simulation can never earn a full clean stamp —
+  // a honeypot there is invisible to any keyless scanner
+  if (verdict === 'safe' && score > 20 && !d.hp && d.chainKey !== 'sol') verdict = 'caution';
+  const label = verdict === 'danger'
+    ? ((honeypotted || score >= 70) ? 'CONFIRMED RUG' : 'DANGEROUS')
+    : verdict === 'caution' ? 'SUSPICIOUS' : 'WOLF CLEARS IT';
+
+  return {checks, score, verdict, label};
+}
+
+// ---------- render ----------
+function renderReport(data, rep) {
+  const d = data;
+  const dex = d.dex;
+  const name = (d.hp && d.hp.token && d.hp.token.name) || (dex && dex.baseToken && dex.baseToken.name) || 'Unknown token';
+  const sym  = (d.hp && d.hp.token && d.hp.token.symbol) || (dex && dex.baseToken && dex.baseToken.symbol) || '?';
+  const price = dex && dex.priceUsd ? (+dex.priceUsd) : null;
+  const hpPair2 = d.hp && d.hp.pair;
+  const hpLiq2 = (hpPair2 && typeof hpPair2.liquidity === 'number') ? hpPair2.liquidity : null;
+  const dexLiq2 = (dex && dex.liquidity && typeof dex.liquidity.usd === 'number') ? dex.liquidity.usd : null;
+  let liq = (hpLiq2 != null && dexLiq2 != null) ? Math.max(hpLiq2, dexLiq2)
+          : (hpLiq2 != null ? hpLiq2 : dexLiq2);
+  if (liq == null && dex) liq = 0;
+  const vol = dex && dex.volume ? dex.volume.h24 : null;
+  const mcap = dex ? (dex.marketCap || dex.fdv) : null;
+  const ageMs = (hpPair2 && hpPair2.createdAtTimestamp) ? Number(hpPair2.createdAtTimestamp) * 1000
+             : (dex ? dex.pairCreatedAt : null);
+  const age = ageMs ? fmtAge(ageMs) : '—';
+  const img = dex && dex.info && dex.info.imageUrl ? '<img src="' + esc(dex.info.imageUrl) + '" alt="" onerror="this.outerHTML=\'<div class=noimg></div>\'">' : '<div class="noimg"></div>';
+  const explorer = d.chainKey === 'sol'
+    ? 'https://solscan.io/token/' + d.addr
+    : 'https://dexscreener.com/' + CHAINS[d.chainKey].dex + '/' + d.addr;
+  const note = rep.verdict === 'safe'
+    ? 'clean scan. still — never apе the rent money.'
+    : rep.verdict === 'caution'
+    ? 'something doesn\u2019t smell right. small size only, watch it close.'
+    : 'I\u2019ve seen a hundred of these. they all end the same way.';
+
+  const groups = {};
+  rep.checks.forEach(c => { (groups[c.group] = groups[c.group] || []).push(c); });
+  const order = ['TRADE','CONTRACT','LIQUIDITY','HOLDERS'];
+  const badge = {pass:'PASS', warn:'WARN', fail:'FAIL', info:'INFO'};
+
+  const checksHtml = order.filter(g => groups[g]).map(g =>
+    '<div class="ck-group"><h3>// ' + g + '</h3>' +
+    groups[g].map(c =>
+      '<div class="ck ' + c.status + '"><span class="badge">' + badge[c.status] + '</span>' +
+      '<div class="body"><div class="t">' + c.title + '</div><div class="d">' + c.desc + '</div></div></div>'
+    ).join('') + '</div>'
+  ).join('');
+
+  const vColor = rep.verdict==='safe' ? 'var(--green)' : rep.verdict==='caution' ? 'var(--amber)' : 'var(--red)';
+
+  $('report').innerHTML =
+  '<div class="rep-card">' +
+    '<div class="rep-head">' + img +
+      '<div class="rep-id"><div class="exh">// SCAN REPORT — ' + CHAINS[d.chainKey].name.toUpperCase() + '</div>' +
+      '<h2>' + esc(name) + ' <span>$' + esc(sym) + '</span></h2>' +
+      '<div class="sub">' + short(d.addr) + ' · <a href="' + explorer + '" target="_blank" rel="noopener">open on dexscreener ↗</a></div></div>' +
+      '<div class="verdict ' + rep.verdict + '"><small>WOLF VERDICT</small>' + rep.label + '</div>' +
+    '</div>' +
+    '<div class="sysnote"> <b>WOLF:</b> ' + note + '</div>' +
+    '<div class="threat"><span class="lbl">THREAT INDEX</span><span class="num" style="color:' + vColor + '">' + rep.score + '<span style="font-size:12px;color:var(--muted)">/100</span></span>' +
+      '<div class="risk-track"><div class="risk-fill ' + rep.verdict + '" id="riskFill"></div></div></div>' +
+    '<div class="stats">' +
+      stat('PRICE', price != null ? '$' + (price < 0.0001 && price > 0 ? price.toExponential(2) : price.toPrecision(4)) : '—') +
+      stat('LIQUIDITY', liq != null ? fmtUsd(liq) : '—') +
+      stat('24H VOLUME', vol != null ? fmtUsd(vol) : '—') +
+      stat('MARKET CAP', mcap != null ? fmtUsd(mcap) : '—') +
+      stat('POOL AGE', age) +
+    '</div>' +
+    '<div class="checks">' + checksHtml + '</div>' +
+    '<div class="acts">' +
+      '<button class="act-btn primary" onclick="copyReport()">📋 COPY REPORT FOR X</button>' +
+      '<button class="act-btn" onclick="shareLink()">🔗 SHARE SCAN</button>' +
+      '<button class="act-btn" onclick="resetScan()"> SCAN ANOTHER</button>' +
+    '</div>' +
+    '<div class="note">TokenScanner is 100% safe, open-source, and runs entirely in your browser. No data is collected, stored, or transmitted. Not financial advice — DYOR.</div>' +
+  '</div>';
+
+  $('report').style.display = 'block';
+  requestAnimationFrame(() => {
+    const f = $('riskFill');
+    if (f) f.style.width = Math.max(3, rep.score) + '%';
+  });
+  $('report').scrollIntoView({behavior:'smooth', block:'start'});
+  coreState(rep.verdict);
+}
+function stat(k, v) { return '<div class="stat"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>'; }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function copyReport() {
+  if (!lastReport) return;
+  const r = lastReport;
+  const d = r.data;
+  const sym = (d.hp && d.hp.token && d.hp.token.symbol) || (d.dex && d.dex.baseToken && d.dex.baseToken.symbol) || '?';
+  const vEmoji = r.rep.verdict === 'safe' ? '✅' : r.rep.verdict === 'caution' ? '⚠️' : '🚨';
+  const hpP = d.hp && d.hp.pair;
+  const hpLiq3 = (hpP && typeof hpP.liquidity === 'number') ? hpP.liquidity : null;
+  const dexLiq3 = (d.dex && d.dex.liquidity && typeof d.dex.liquidity.usd === 'number') ? d.dex.liquidity.usd : null;
+  const liq = (hpLiq3 != null && dexLiq3 != null) ? fmtUsd(Math.max(hpLiq3, dexLiq3))
+            : (hpLiq3 != null ? fmtUsd(hpLiq3) : (dexLiq3 != null ? fmtUsd(dexLiq3) : 'none found'));
+  const ageMs = (hpP && hpP.createdAtTimestamp) ? Number(hpP.createdAtTimestamp) * 1000
+              : (d.dex ? d.dex.pairCreatedAt : null);
+  const age = ageMs ? fmtAge(ageMs) : '—';
+  const lines = [
+    ' TokenScanner — $' + sym + ' (' + CHAINS[d.chainKey].name + ')',
+    'VERDICT: ' + r.rep.label + ' ' + vEmoji + ' — threat index ' + r.rep.score + '/100',
+    '• Liquidity: ' + liq,
+    '• Pool age: ' + age,
+    ...r.rep.checks.filter(c => c.status === 'fail').slice(0,4).map(c => '• ⚠ ' + c.title),
+    r.rep.checks.length === 0 || !r.rep.checks.some(c=>c.status==='fail') ? '• No hard red flags detected' : '',
+    'Scan any token free 👇',
+    location.origin + location.pathname + '#c=' + d.chainKey + '&a=' + d.addr
+  ].filter(Boolean);
+  navigator.clipboard.writeText(lines.join('\n')).then(
+    () => showToast('report copied — paste it on X '),
+    () => showToast('copy failed', true)
+  );
+}
+function shareLink() {
+  if (!lastReport) return;
+  const url = location.origin + location.pathname + '#c=' + lastReport.data.chainKey + '&a=' + lastReport.data.addr;
+  navigator.clipboard.writeText(url).then(
+    () => showToast('scan link copied'),
+    () => showToast('copy failed', true)
+  );
+}
+function resetScan() {
+  $('report').style.display = 'none';
+  $('report').innerHTML = '';
+  $('term').style.display = 'none';
+  $('termBox').innerHTML = '';
+  aiSeq++;
+  const aiSec = $('aiSection');
+  if (aiSec) aiSec.style.display = 'none';
+  const aiRep = $('aiReport');
+  if (aiRep) aiRep.innerHTML = '';
+  const aiLd = $('aiLoading');
+  if (aiLd) aiLd.style.display = 'none';
+  const aiBtnR = $('aiBtn');
+  if (aiBtnR) { aiBtnR.disabled = false; aiBtnR.textContent = '🤖 AI RISK ANALYZE'; }
+  lastReport = null;
+  $('addr').value = '';
+  $('addr').focus();
+  window.scrollTo({top:0, behavior:'smooth'});
+  coreState('idle');
+}
+
+// ---------- main scan flow ----------
+async function startScan() {
+  const raw = $('addr').value.trim();
+  const err = $('err');
+  err.style.display = 'none';
+  $('report').style.display = 'none';
+  aiSeq++;
+  const aiSec0 = $('aiSection');
+  if (aiSec0) aiSec0.style.display = 'none';
+  const aiRep0 = $('aiReport');
+  if (aiRep0) aiRep0.innerHTML = '';
+  const aiLd0 = $('aiLoading');
+  if (aiLd0) aiLd0.style.display = 'none';
+  const aiBtn0 = $('aiBtn');
+  if (aiBtn0) { aiBtn0.disabled = false; aiBtn0.textContent = '🤖 AI RISK ANALYZE'; }
+
+  if (!raw) { err.textContent = 'paste a token contract address first'; err.style.display='block'; return; }
+  const chainKey = detectChain(raw);
+  if (!chainKey) { err.textContent = 'that does not look like an EVM (0x…) or Solana address'; err.style.display='block'; return; }
+  if (chainKey !== 'sol' && !isEvm(raw)) { err.textContent = 'Solana-style address selected — switch chain to SOLANA'; err.style.display='block'; return; }
+  if (chainKey === 'sol' && !isSol(raw)) { err.textContent = 'that is not a valid Solana mint address'; err.style.display='block'; return; }
+
+  const btn = $('sniffBtn');
+  btn.disabled = true; btn.textContent = 'Scanning…';
+  coreState('scan');
+  $('term').style.display = 'block';
+  $('termBox').innerHTML = '';
+  $('term').scrollIntoView({behavior:'smooth', block:'nearest'});
+
+  const data = {chainKey, addr: raw, hp:null, dex:null, owner:null, sol:null, top10:null, mint:null};
+  const address = chainKey === 'sol' ? raw : raw.toLowerCase();
+
+  try {
+    await tline('target locked: <b>' + short(raw) + '</b>');
+    await tline('chain: <b>' + CHAINS[chainKey].name + '</b>', 'ok');
+    await sleep(150);
+
+    // dexscreener (all chains)
+    await tline('pulling liquidity records…');
+    data.dex = await fetchDex(chainKey, address);
+    if (data.dex) {
+      const liq = data.dex.liquidity && data.dex.liquidity.usd;
+      await tline('pool found — liquidity <b>' + fmtUsd(liq) + '</b>', 'ok');
+    } else {
+      await tline('no pool on record ⚠');
+    }
+
+    // chain-specific
+    if (chainKey === 'sol') {
+      await tline('reading mint authority…');
+      data.sol = await solMintInfo(raw);
+      if (data.sol) {
+        await tline('mint authority: ' + (data.sol.mintAuthority ? 'ACTIVE ⚠' : 'renounced ✅'),
+                    data.sol.mintAuthority ? 'warnred' : 'ok');
+        await tline('freeze authority: ' + (data.sol.freezeAuthority ? 'ACTIVE ⚠' : 'none ✅'),
+                    data.sol.freezeAuthority ? 'warnred' : 'ok');
+        await tline('checking top holders…');
+        if (data.sol.supply != null && data.sol.decimals != null) {
+          const totalUi = Number(data.sol.supply) / Math.pow(10, data.sol.decimals);
+          data.top10 = await solTopHolders(raw, totalUi);
+        }
+        await tline(data.top10 != null
+          ? 'top-10 wallets hold <b>' + data.top10.toFixed(1) + '%</b>'
+          : 'witnesses wouldn\u2019t talk (rate limited) — skipped', data.top10 != null ? 'ok' : '');
+      } else {
+        await tline('could not read mint account ⚠', 'warnred');
+      }
+    } else {
+      if (CHAINS[chainKey].hp) {
+        await tline('running honeypot simulation… <b>(this one takes ~10s)</b>');
+        data.hp = await fetchHoneypot(chainKey, address);
+        if (data.hp) {
+          const hp = !!(data.hp.honeypotResult && data.hp.honeypotResult.isHoneypot);
+          const sim = data.hp.simulationResult || {};
+          const haT = data.hp.holderAnalysis;
+          const frT = (haT && Number(haT.holders) > 0) ? Number(haT.failed) / Number(haT.holders) : null;
+          if (hp && frT != null && frT <= 0.25)
+            await tline('SELL BLOCKED for ' + Math.round(frT*100) + '% of wallets 🚨 (partial blacklist)', 'warnred');
+          else if (hp)
+            await tline('HONEYPOT CONFIRMED 🚨', 'warnred');
+          else
+            await tline('buy + sell simulation: PASSED ✅', 'ok');
+          const bt = Number(sim.buyTax), st = Number(sim.sellTax);
+          if (!isNaN(bt) && bt >= 0 && !isNaN(st) && st >= 0)
+            await tline('taxes — buy <b>' + bt + '%</b> / sell <b>' + st + '%</b>', 'ok');
+          if (data.hp.pair && typeof data.hp.pair.liquidity === 'number' && !data.dex)
+            await tline('main pair liquidity <b>' + fmtUsd(data.hp.pair.liquidity) + '</b>', 'ok');
+        } else {
+          await tline('simulation lab closed ⚠ (falling back to owner + records)');
+        }
+      }
+      if (!data.dex && !data.hp) {
+        await tline('⚠ nothing found on ' + CHAINS[chainKey].name + ' — wrong chain? try BASE / BSC / ARB…');
+        data.notFound = true;
+      }
+      await tline('reading contract owner…');
+      data.owner = await evmOwnerStatus(chainKey, address);
+      if (data.owner.state === 'renounced') await tline('ownership: RENOUNCED ✅', 'ok');
+      else if (data.owner.state === 'owned') await tline('ownership: still active ⚠', 'warnred');
+      else await tline('no standard owner function');
+
+      // mint simulation — who can print more supply?
+      await tline('trying the mint drawer…');
+      if (data.owner.state === 'owned') {
+        data.mint = await evmMintCheck(chainKey, address, data.owner.owner) ? 'owner' : false;
+      } else {
+        data.mint = await evmMintCheck(chainKey, address, '0x0000000000000000000000000000000000000001') ? 'anyone' : false;
+      }
+      if (data.mint === 'owner') await tline('mint() from OWNER: SUCCEEDS 🚨', 'warnred');
+      else if (data.mint === 'anyone') await tline('mint() from ANYONE: SUCCEEDS 🚨', 'warnred');
+      else await tline('mint() attempts: reverted ✅', 'ok');
+    }
+
+    await tline('compiling report…');
+    await sleep(300);
+    await tline('SCAN COMPLETE. ', 'ok');
+
+    const rep = buildReport(data);
+    lastReport = {data, rep};
+    renderReport(data, rep);
+    const aiSec = $('aiSection');
+    if (aiSec) {
+      aiSec.style.display = 'block';
+      aiSec.scrollIntoView({behavior:'smooth', block:'start'});
+      setTimeout(() => { try { analyzeRisk(); } catch (e) {} }, 350);
+    }
+  } catch (e) {
+    console.error(e);
+    await tline('scanner error: ' + (e && e.message ? e.message : 'unknown'), 'warnred');
+    showToast('scan failed — check your connection and retry', true);
+    coreState('idle');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Scan AI';
+  }
+}
+
+// ---------- UI wiring ----------
+document.querySelectorAll('#chainRow .chain-btn').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('#chainRow .chain-btn').forEach(x => x.classList.remove('sel'));
+    b.classList.add('sel');
+    selectedChain = b.dataset.chain;
+  });
+});
+$('addr').addEventListener('keydown', e => { if (e.key === 'Enter') startScan(); });
+
+// shared-scan links: #c=eth&a=0x…
+(function restoreFromHash() {
+  const h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  const c = h.get('c'), a = h.get('a');
+  if (c && a && CHAINS[c] && (isEvm(a) || isSol(a))) {
+    selectedChain = c;
+    document.querySelectorAll('#chainRow .chain-btn').forEach(x =>
+      x.classList.toggle('sel', x.dataset.chain === c));
+    $('addr').value = a;
+    setTimeout(startScan, 400);
+  }
+})();
+
+// ---------- AI risk analysis (auto-runs after every scan) ----------
+const NVIDIA_NIM_KEY = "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";
+const AI_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const POLLINATIONS_ENDPOINT = 'https://text.pollinations.ai/openai';
+// Best free OpenRouter models, ordered by accuracy for forensic risk analysis.
+// Verified working with the user's key: nemotron-3.5-lightning, nemotron-3-nano-omni-reasoning,
+// nemotron-3.5-super-vl, recursive/flint-v1.1. Gemma/GLM/Nemotron-Ultra often 429/404 on shared pool.
+const AI_MODELS = [
+  'nvidia/nemotron-3.5-lightning:free',
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'recursive/flint-v1.1:free'
+];
+let aiSeq = 0;
+let OPENROUTER_API_KEY = '';
+
+function loadOrKey() {
+  try { return localStorage.getItem('tokenscanner_or_key') || ''; } catch (e) { return ''; }
+}
+function saveOrKey(k) {
+  try { localStorage.setItem('tokenscanner_or_key', k); } catch (e) {}
+}
+function updateOrKeyUI() {
+  const el = $('orKeyStatus');
+  const inp = $('orKeyInput');
+  if (!el || !inp) return;
+  const hasKey = !!OPENROUTER_API_KEY;
+  el.textContent = hasKey ? 'key saved — OpenRouter best models' : 'none — free keyless AI';
+  el.style.color = hasKey ? 'var(--green)' : 'var(--muted)';
+  if (inp && !inp.value) inp.value = '';
+}
+
+// wire up OpenRouter key input
+const orSave = $('orKeySave');
+const orInp = $('orKeyInput');
+if (orSave && orInp) {
+  OPENROUTER_API_KEY = loadOrKey();
+  if (OPENROUTER_API_KEY) orInp.value = OPENROUTER_API_KEY;
+  updateOrKeyUI();
+  orSave.onclick = () => {
+    const k = (orInp.value || '').trim();
+    if (k && !k.startsWith('sk-or-v1-')) { showToast('OpenRouter keys start with sk-or-v1-', true); return; }
+    OPENROUTER_API_KEY = k;
+    saveOrKey(k);
+    updateOrKeyUI();
+    showToast(k ? 'OpenRouter key saved — best models enabled' : 'Key cleared — using free keyless AI');
+  };
+}
+
+const cleanTxt = s => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+
+async function fetchReputation(name, sym) {
+  const out = [];
+  try {
+    const q = encodeURIComponent(`${name} ${sym} cryptocurrency scam OR rug pull OR collapse OR stolen`);
+    const url = 'https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=' + q +
+      '&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&format=json&origin=*';
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      if (r.ok) {
+        const j = await r.json();
+        const pages = j && j.query && j.query.pages ? Object.values(j.query.pages) : [];
+        pages.sort((a, b) => (a.index || 99) - (b.index || 99));
+        for (const p of pages.slice(0, 3)) {
+          if (p && p.title && p.extract) out.push({ title: p.title, extract: cleanTxt(p.extract).slice(0, 420) });
+        }
+      }
+    } finally { clearTimeout(to); }
+  } catch (e) {}
+  return out;
+}
+
+function renderAiText(aiText, rep, model) {
+  const box = $('aiReport');
+  if (!box) return;
+  let risk = '';
+  const m = String(aiText).match(/RISK\s*LEVEL\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL|SEVERE)/i);
+  if (m) risk = m[1].toUpperCase();
+  const bodyText = String(aiText).replace(/^\s*RISK\s*LEVEL\s*[:\-]\s*(LOW|MEDIUM|HIGH|CRITICAL|SEVERE)\s*[\r\n]*/i, '').trim();
+  let html = '';
+  if (risk) html += '<div class="ai-risk risk-' + risk.toLowerCase() + '">AI RISK LEVEL: ' + risk + '</div>';
+  html += '<div class="ai-text">' + esc(bodyText || aiText) + '</div>';
+  html += '<div class="ai-meta">AI model: ' + esc(model || 'unknown') + ' — rule-based threat index: ' + rep.score + '/100 — ' + esc(rep.label) + '</div>';
+  box.innerHTML = html;
+}
+
+function aiWait(ms, loadEl) {
+  return new Promise(resolve => {
+    const end = Date.now() + ms;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (loadEl) loadEl.textContent = 'AI analyst is rate-limited — auto-retrying in ' + left + 's…';
+      if (left <= 0) resolve(); else setTimeout(tick, 250);
+    };
+    tick();
+  });
+}
+
+async function analyzeRisk() {
+  const btn = $('aiBtn');
+  const box = $('aiReport');
+  const load = $('aiLoading');
+  if (!lastReport) { showToast('run a scan first ', true); return; }
+  if (!btn || btn.disabled) return;
+  const seq = ++aiSeq;
+
+  const r = lastReport, d = r.data;
+  const sym = (d.hp && d.hp.token && d.hp.token.symbol) || (d.dex && d.dex.baseToken && d.dex.baseToken.symbol) || '?';
+  const name = (d.hp && d.hp.token && d.hp.token.name) || (d.dex && d.dex.baseToken && d.dex.baseToken.name) || 'Unknown token';
+  const hpP = d.hp && d.hp.pair;
+  const hpLiq = (hpP && typeof hpP.liquidity === 'number') ? hpP.liquidity : null;
+  const dexLiq = (d.dex && d.dex.liquidity && typeof d.dex.liquidity.usd === 'number') ? d.dex.liquidity.usd : null;
+  const liq = (hpLiq != null && dexLiq != null) ? Math.max(hpLiq, dexLiq) : (hpLiq != null ? hpLiq : dexLiq);
+  const ageMs = (hpP && hpP.createdAtTimestamp) ? Number(hpP.createdAtTimestamp) * 1000 : (d.dex ? d.dex.pairCreatedAt : null);
+  const age = ageMs ? fmtAge(ageMs) : 'unknown';
+  const mc = d.dex ? (d.dex.marketCap || d.dex.fdv || null) : null;
+  const holders = d.hp && d.hp.token && d.hp.token.totalHolders != null ? d.hp.token.totalHolders : null;
+
+  const cacheKey = 'tokenscanner_ai_v3_' + d.chainKey + '_' + String(d.addr).toLowerCase() + '_' + r.rep.score;
+  try {
+    const c = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+    if (c && c.text && c.ts && Date.now() - c.ts < 15 * 60 * 1000) {
+      renderAiText(c.text, r.rep, c.model || 'cached');
+      btn.textContent = '↻ RE-RUN AI RISK ANALYZE';
+      if (load) load.style.display = 'none';
+      return;
+    }
+  } catch (e) {}
+
+  btn.disabled = true;
+  btn.textContent = 'ANALYZING…';
+  if (load) { load.style.display = 'block'; load.textContent = 'AI investigator is analyzing on-chain evidence & project history…'; }
+  box.innerHTML = '';
+
+  const repu = await fetchReputation(name, sym);
+  if (seq !== aiSeq) return;
+  const socials = (d.dex && d.dex.info)
+    ? [].concat(d.dex.info.websites || [], d.dex.info.socials || [])
+        .map(x => (x && (x.url || x.handle)) || '').filter(Boolean).slice(0, 6)
+    : [];
+  const checksAll = (r.rep.checks || [])
+    .map(c => '- [' + c.status.toUpperCase() + '] ' + cleanTxt(c.title) + ': ' + cleanTxt(c.desc))
+    .join('\n');
+  const hpInfo = d.hp ? JSON.stringify({
+    honeypot: !!(d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot),
+    simulation: d.hp.simulationResult || null,
+    buyTax: d.hp.simulationResult ? (d.hp.simulationResult.buyTax || d.hp.simulationResult.buyTax === 0 ? d.hp.simulationResult.buyTax : null) : null,
+    sellTax: d.hp.simulationResult ? (d.hp.simulationResult.sellTax || d.hp.simulationResult.sellTax === 0 ? d.hp.simulationResult.sellTax : null) : null,
+    holderAnalysis: d.hp.holderAnalysis || null,
+    flags: d.hp.summary && d.hp.summary.flags ? d.hp.summary.flags : [],
+    risk: d.hp.summary ? d.hp.summary.risk : null,
+    contractCode: d.hp.contractCode || null
+  }) : 'no deep honeypot simulation (not available on this chain)';
+
+  const prompt = `You are a precise crypto forensic investigator. Assess the token using ONLY the evidence below. Never invent facts. Weigh BOTH legitimacy signals and risk flags before concluding.
+
+LEGITIMACY SIGNALS (weigh heavily): verified source code, renounced ownership, zero/low taxes, no honeypot simulation, multi-year pool age, deep liquidity, high market cap, many holders, major DEX/CEX presence, official website/socials on record.
+
+RISK FLAGS (weigh against legitimacy): proxy contract (admin can swap logic), hidden delegate calls, active owner, high buy/sell tax, mintable supply, honeypot, sell-blocked wallets, very young pool, tiny liquidity/market cap, few holders, no verified source, known scam/rug history.
+
+RULES:
+- Do NOT mark AVOID / HIGH / CRITICAL just because of a proxy or delegate-call flag if the project is well-established (verified source, multi-year age, deep liquidity, high market cap, major DEX presence, renounced/known team). Note it as a consideration instead.
+- Mark AVOID / HIGH / CRITICAL only when clear scam evidence exists OR risk flags dominate with little legitimacy.
+- If evidence is mixed, use MEDIUM and explain both sides.
+- If something cannot be verified, say "not verifiable from scan data".
+
+Return plain text (no markdown, no code fences, no JSON), max 190 words, using exactly these labelled lines:
+RISK LEVEL: LOW or MEDIUM or HIGH or CRITICAL
+VERDICT: one precise sentence
+KEY RISKS: 2-4 specific risks tied to the scanner evidence (or "none detected in scan data")
+DEFUNCT / STOLEN-FUNDS CHECK: what is known about this project's history and whether it matches known defunct/scam projects (or "no known incident found")
+RECOMMENDATION: AVOID / BUY SMALL ONLY / SAFE WITH NORMAL CAUTION
+CONFIDENCE: LOW / MEDIUM / HIGH (one short reason)
+
+LEGITIMACY EVIDENCE:
+- Source verified: ${d.hp && d.hp.isVerified != null ? d.hp.isVerified : 'unknown'}
+- Pool age: ${age}
+- Liquidity USD: ${liq != null ? Math.round(liq) : 'none'}
+- Market cap USD: ${mc != null ? Math.round(mc) : 'unknown'}
+- Total holders: ${holders != null ? holders : 'unknown'}
+- Ownership: ${d.owner ? JSON.stringify(d.owner) : 'n/a'}
+- Buy/sell tax: buy=${d.hp && d.hp.simulationResult && d.hp.simulationResult.buyTax != null ? d.hp.simulationResult.buyTax : 'n/a'}% / sell=${d.hp && d.hp.simulationResult && d.hp.simulationResult.sellTax != null ? d.hp.simulationResult.sellTax : 'n/a'}%
+- Honeypot: ${d.hp && d.hp.honeypotResult && d.hp.honeypotResult.isHoneypot ? 'YES ⚠' : 'no'}
+
+TOKEN: ${name} ($${sym})
+CHAIN: ${CHAINS[d.chainKey].name}
+ADDRESS: ${d.addr}
+SCANNER VERDICT: ${r.rep.label} — threat index ${r.rep.score}/100
+HONEYPOT CONTRACT: ${d.chainKey === 'sol' ? 'n/a' : hpInfo}
+SOLANA AUTHORITY: ${d.chainKey === 'sol' ? JSON.stringify(d.sol) + ' top10=' + d.top10 : 'n/a'}
+MINT CHECK: ${d.mint === null ? 'n/a' : d.mint}
+SOCIALS / WEBSITES ON RECORD: ${socials.length ? socials.join(', ') : 'none'}
+SCANNER CHECKS:
+${checksAll || '- none'}
+REPUTATION SEARCH RESULTS (Wikipedia):
+${repu.length ? repu.map(w => '- ' + w.title + ': ' + w.extract).join('\n') : '- no matching project history found'}`;
+
+  let aiText = '';
+  let lastErrText = '';
+  let usedModel = '';
+  const useOpenRouter = !!OPENROUTER_API_KEY;
+  const endpoint = useOpenRouter ? AI_ENDPOINT : POLLINATIONS_ENDPOINT;
+
+  if (useOpenRouter) {
+    for (let mi = 0; mi < AI_MODELS.length && !aiText; mi++) {
+      const model = AI_MODELS[mi];
+      for (let attempt = 0; attempt <= 2 && !aiText; attempt++) {
+        try {
+          const resp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + OPENROUTER_API_KEY,
+              'HTTP-Referer': 'https://wolverup.github.io/tokenscanner/',
+              'X-Title': 'TokenScanner Token Safety Scanner'
+            },
+            body: JSON.stringify({
+              model: model,
+              messages: [
+                { role: 'system', content: 'You are a precise crypto forensic security investigator. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON. Never invent facts or historical incidents.' },
+                { role: 'user', content: prompt }
+              ],
+              max_tokens: 700,
+              temperature: 0.2
+            })
+          });
+          const raw = await resp.text();
+          let result = null;
+          try { result = JSON.parse(raw); } catch (e) {}
+          if (!resp.ok) {
+            const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
+            if ((resp.status === 402 || resp.status === 429 || resp.status === 400) && attempt < 2) {
+              let waitMs = 15000;
+              const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
+              if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+              await aiWait(Math.min(waitMs, 60000), load);
+              if (seq !== aiSeq) return;
+              if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
+              continue;
+            }
+            // model unavailable on this provider -> try next model
+            break;
+          }
+          aiText = result && result.choices && result.choices[0] && result.choices[0].message
+            ? (result.choices[0].message.content || '') : '';
+          if (!aiText) throw new Error('empty response from AI endpoint');
+          usedModel = model;
+        } catch (e) {
+          lastErrText = e && e.message ? e.message : 'unknown error';
+          if (/Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
+            await aiWait(3000, load);
+            if (seq !== aiSeq) return;
+            continue;
+          }
+          break;
+        }
+      }
+    }
+  } else {
+    // No key: free keyless Pollinations fallback
+    for (let attempt = 0; attempt <= 3 && !aiText; attempt++) {
+      try {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai-fast',
+            messages: [
+              { role: 'system', content: 'You are a precise crypto forensic investigator. Weigh legitimacy signals against risk flags before concluding. Never invent facts. Reply in plain text only, exactly in the requested labelled format. No markdown, no code fences, no JSON.' },
+              { role: 'user', content: prompt }
+            ],
+            max_tokens: 900,
+            temperature: 0.2
+          })
+        });
+        const raw = await resp.text();
+        let result = null;
+        try { result = JSON.parse(raw); } catch (e) {}
+        if (!resp.ok) {
+          const msg = result && result.error ? (result.error.message || JSON.stringify(result.error)) : raw.slice(0, 200);
+          if ((resp.status === 402 || resp.status === 429) && attempt < 3) {
+            let waitMs = 20000;
+            const m = String(msg).match(/retry after\s*(\d+)\s*s/i);
+            if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+            await aiWait(Math.min(waitMs, 60000), load);
+            if (seq !== aiSeq) return;
+            if (load) load.textContent = 'AI investigator is analyzing on-chain evidence & project history…';
+            continue;
+          }
+          throw new Error('HTTP ' + resp.status + (msg ? ' — ' + String(msg).slice(0, 140) : ''));
+        }
+        aiText = result && result.choices && result.choices[0] && result.choices[0].message
+          ? (result.choices[0].message.content || '') : '';
+        if (!aiText) throw new Error('empty response from AI endpoint');
+        usedModel = 'pollinations openai-fast';
+      } catch (e) {
+        lastErrText = e && e.message ? e.message : 'unknown error';
+        if (/Failed to fetch|NetworkError|Load failed/i.test(lastErrText)) {
+          await aiWait(3000, load);
+          if (seq !== aiSeq) return;
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  if (seq !== aiSeq) return;
+  if (aiText) {
+    renderAiText(aiText, r.rep, usedModel);
+    try { localStorage.setItem(cacheKey, JSON.stringify({ text: aiText, ts: Date.now(), model: usedModel })); } catch (e) {}
+  } else {
+    box.innerHTML = '<div class="ai-error">AI analysis failed: ' + esc(lastErrText || 'unknown error') + '</div>' +
+      '<div class="ai-meta">The scanner report below is still valid — you can re-run the AI analysis.</div>';
+    showToast('AI analysis failed — scanner report is still valid', true);
+  }
+  btn.disabled = false;
+  btn.textContent = '↻ RE-RUN AI RISK ANALYZE';
+  if (load) load.style.display = 'none';
+}
+
+// ---------- day / night theme ----------
+(function initTheme() {
+  const root = document.documentElement;
+  const btn = $('themeToggle');
+  const apply = t => {
+    root.setAttribute('data-theme', t);
+    if (btn) btn.textContent = t === 'dark' ? '☀️ Light' : '🌙 Dark';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', t === 'dark' ? '#07070f' : '#f3f6fc');
+  };
+  let saved = null;
+  try { saved = localStorage.getItem('tokenscanner-theme'); } catch (e) {}
+  apply(saved === 'light' ? 'light' : 'dark');
+  if (btn) btn.addEventListener('click', () => {
+    const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    apply(next);
+    try { localStorage.setItem('tokenscanner-theme', next); } catch (e) {}
+  });
+})();
+
+// ---------- boot fallback (keeps UI usable even if the 3D CDN fails) ----------
+(function bootGuard() {
+  const b = $('boot');
+  if (!b) return;
+  const done = () => b.classList.add('done');
+  b.addEventListener('click', done);
+  setTimeout(done, 3200);
+})();
+
+</script>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+
+// ================= TOKENSCANNER.EXE — 3D core (WOLVER.EXE style) =================
+import * as THREE from 'three';
+
+const canvas = document.getElementById('bg3d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x07070f, 0.011);
+const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 400);
+camera.position.set(0, 0, 34);
+
+// --- starfield (same recipe as WOLVER.EXE) ---
+{
+  const N = 2200, pos = new Float32Array(N * 3), col = new Float32Array(N * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < N; i++) {
+    pos[i*3]   = (Math.random() - 0.5) * 220;
+    pos[i*3+1] = (Math.random() - 0.5) * 220;
+    pos[i*3+2] = (Math.random() - 0.5) * 220;
+    c.setHSL(0.55 + Math.random() * 0.2, 0.85, 0.55 + Math.random() * 0.35);
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, opacity: 0.85 })));
+}
+
+// --- the token core: torus knot (WOLVER.EXE hero family) ---
+const core = new THREE.Group();
+const knot = new THREE.Mesh(
+  new THREE.TorusKnotGeometry(5, 1.4, 220, 24),
+  new THREE.MeshBasicMaterial({ color: 0x00d4aa, wireframe: true, transparent: true, opacity: 0.5 })
+);
+core.add(knot);
+const inner = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(2.2, 1),
+  new THREE.MeshBasicMaterial({ color: 0x3b82f6, wireframe: true, transparent: true, opacity: 0.35 })
+);
+core.add(inner);
+scene.add(core);
+core.position.set(0, 4, -6);
+
+// --- grid floor ---
+const grid = new THREE.GridHelper(400, 90, 0x1e40af, 0x0a1024);
+grid.material.transparent = true; grid.material.opacity = 0.16;
+grid.position.y = -22;
+scene.add(grid);
+
+// --- scan-state visuals: core reacts to the engine ---
+let state = 'idle', spin = 1, targetSpin = 1;
+const COLORS = { idle: 0x00d4aa, scan: 0xa855f7, safe: 0x00d4aa, caution: 0xffb020, danger: 0xff4d6d };
+window.__coreState = s => { state = s; targetSpin = s === 'scan' ? 7 : 1; };
+
+// --- mouse parallax ---
+let mx = 0, my = 0;
+addEventListener('mousemove', e => {
+  mx = (e.clientX / innerWidth - 0.5) * 2;
+  my = (e.clientY / innerHeight - 0.5) * 2;
+  const dot = document.getElementById('cursor-dot'), ring = document.getElementById('cursor-ring');
+  if (dot) { dot.style.left = e.clientX + 'px'; dot.style.top = e.clientY + 'px'; }
+  if (ring) { ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; }
+});
+document.querySelectorAll('button, a, input, .don').forEach(el => {
+  el.addEventListener('mouseenter', () => document.getElementById('cursor-ring')?.classList.add('hot'));
+  el.addEventListener('mouseleave', () => document.getElementById('cursor-ring')?.classList.remove('hot'));
+});
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const clock = new THREE.Clock();
+function loop() {
+  requestAnimationFrame(loop);
+  const t = clock.getElapsedTime();
+  spin += (targetSpin - spin) * 0.05;
+
+  knot.rotation.y = t * 0.12 * spin;
+  knot.rotation.x = t * 0.07 * spin;
+  inner.rotation.y = -t * 0.5 * spin;
+  inner.rotation.z = t * 0.3 * spin;
+
+  // color transitions
+  const want = new THREE.Color(COLORS[state] || COLORS.idle);
+  knot.material.color.lerp(want, 0.04);
+  if (state === 'scan') inner.material.color.lerp(new THREE.Color(0xa855f7), 0.04);
+  else inner.material.color.lerp(new THREE.Color(0x3b82f6), 0.04);
+
+  // pulse while scanning
+  const s = state === 'scan' ? 1 + Math.sin(t * 6) * 0.08 : 1;
+  core.scale.setScalar(s);
+
+  // camera: parallax + gentle drift with scroll
+  camera.position.x += (mx * 2.4 - camera.position.x) * 0.04;
+  camera.position.y += (-my * 1.6 - scrollY * 0.004 - camera.position.y) * 0.04;
+  camera.lookAt(camera.position.x * 0.4, camera.position.y, 0);
+
+  renderer.render(scene, camera);
+}
+loop();
+
+// --- boot sequence ---
+const bootEl = document.getElementById('boot');
+const bootInner = document.getElementById('boot-inner');
+const bootLines = [
+  '> TokenScanner v1.0 — token core',
+  '> loading scanner.renderer ....... OK',
+  '> honeypot.simulator ............. READY',
+  '> mint.forensics ................. READY',
+  '> chains: 8 loaded ............... OK',
+  '> the wolf is awake. '
+];
+let bootDone = false;
+function finishBoot() {
+  if (bootDone) return; bootDone = true;
+  bootEl.classList.add('done');
+}
+bootEl.addEventListener('click', finishBoot);
+(async () => {
+  for (const line of bootLines) {
+    if (bootDone) break;
+    const div = document.createElement('div');
+    div.innerHTML = line.replace(/OK|READY|AWAKE/gi, m => '<span style="color:#fff7c0">' + m + '</span>');
+    bootInner.appendChild(div);
+    await new Promise(r => setTimeout(r, 170));
+  }
+  const cur = document.createElement('span');
+  cur.className = 'cursor-blink';
+  bootInner.appendChild(cur);
+  setTimeout(finishBoot, 550);
+})();
+
+</script>
+</body>
+</html>

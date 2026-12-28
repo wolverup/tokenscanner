@@ -1,0 +1,37 @@
+MIT License
+
+Copyright (c) 2026 Wolver (@WOLVup)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+## Safety & Security Statement
+
+TokenScanner is 100% safe to use. Here's why:
+
+- **Client-side only**: All scanning happens in your browser. No seed phrases, contract addresses, or private data are ever sent to a server.
+- **No data collection**: We do not collect, store, or transmit any user data. No analytics, no tracking, no logging.
+- **Open source**: The full source code is public and can be audited by anyone.
+- **No backend**: There is no server-side component that could intercept or steal your information.
+- **Read-only**: TokenScanner can only read public blockchain data. It cannot move, spend, or modify your funds.
+
+To verify safety yourself, open your browser's Developer Tools (F12) and check the Network tab — you'll see only public blockchain API calls, never your private data.
+
+**Always do your own research (DYOR).** TokenScanner is a risk-assessment tool, not a guarantee of safety. No scanner can detect 100% of rug pulls.
